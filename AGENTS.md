@@ -27,3 +27,12 @@ Only the top-level agent handling Tomer's request convenes the council. **If you
 5. **Full green means three explicit approvals of the same final scope.** Silence, a majority and an override do not count as unanimity. Keep proposal approval separate from verification of completed work. When sign-off is requested, have all three review the outcome and test evidence before declaring it verified. Record approved protocol changes and their rationale in the protocol changelog.
 
 Use this file as the single source of the rule. Preserve the project instructions in `README.md` and the experimental safeguards in `docs/protocol.md`.
+
+## Save each completed change to GitHub
+
+Tomer requires the top-level agent to commit and push after **every completed project change**, including documentation, decisions and proposed revisions. Do this before reporting completion. Delegates leave the commit and push to the parent. Read-only work needs no empty commit.
+
+1. Review the diff and all outgoing commits. Run the relevant checks. Stage only intended paths and inspect the staged diff. Keep unrelated edits, credentials, environments, datasets, activation files, checkpoints and generated run artifacts out of Git.
+2. Commit with a descriptive message. Label proposals and disclose any failed checks. Saving a draft does not grant approval or replace council review.
+3. Push the current project branch to the same branch on the project's GitHub `origin`, setting its upstream on the first push. Never force-push, rewrite history or merge into `main` as part of saving work.
+4. Verify that the branch SHA returned by `git ls-remote --heads origin refs/heads/<branch>` equals local `HEAD`. Report the branch and short commit. If a step fails, preserve the work, fix safe issues and retry. Explicitly report anything still unsaved or unverified.
