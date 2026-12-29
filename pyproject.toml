@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kan-mlp-distillation"
+version = "0.1.0"
+description = "Week-1 pipeline for distilling GPT-2 MLP blocks into KAN and MLP students: OpenWebText pools and teacher activation pairs"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Exact versions live in requirements.txt (the tested VM lock). The ranges here only say
+# what the code needs; the CUDA wheel cannot be expressed portably in project metadata.
+dependencies = [
+    "torch>=2.13,<2.15",
+    "numpy>=2,<3",
+    "transformers==5.27.1",
+    "tokenizers==0.23.3",
+    "huggingface_hub==2.8.0",
+    "safetensors==0.8.0",
+    "pyarrow==27.0.0",
+    "regex",
+    "fsspec",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+# No .pytest_cache: VM snapshots under source/<commit> must stay byte-identical.
+addopts = "-p no:cacheprovider"
+markers = [
+    "pretrained: needs the pinned GPT-2 weights in the local Hugging Face cache (KMD_PRETRAINED=1)",
+    "network: needs Hugging Face Hub access (KMD_NETWORK=1)",
+]

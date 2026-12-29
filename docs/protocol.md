@@ -1,16 +1,19 @@
-# Experimental protocol (v1.1)
+# Experimental protocol (v1.1; v1.2 draft proposed)
 
 This document fixes the decisions that the approved proposal ([`proposal/proposal-v6.md`](../proposal/proposal-v6.md)) leaves open. It does not change the research questions. Each decision has an ID (D1, D2, …) so it can be discussed and changed. Where the proposal already decides something, this protocol follows it. Section K lists every point where the protocol interprets or departs from the proposal.
 
-**Status.** v0.3, 29 Dec 2026. Council: Claude Opus, GPT-6.3 Astra, Claude Fable 5.2.
-- Round 1: independent reviews of v0.1.
-- Round 2: ratification votes on v0.2.
-- v0.3 resolves every objection from round 2.
-- Round 3: both reviewers signed, conditional on three exact edits (the FLOP convention in D21, the four-contrast rule in D28, and the tie-break in D17). All three are applied, which makes this v1.0.
+**Status.** v1.1 is the signed protocol. Council: Claude Opus, GPT-6.3 Astra, Claude Fable 5.2.
+- v1.0 was signed by the council and approved by the student on 29 Dec 2026, after these rounds:
+  - Round 1: independent reviews of v0.1.
+  - Round 2: ratification votes on v0.2.
+  - v0.3 resolved every objection from round 2.
+  - Round 3: both reviewers signed, conditional on three exact edits (the FLOP convention in D21, the four-contrast rule in D28, and the tie-break in D17). All three were applied, giving v1.0.
+- v1.1 (D7, D8, D13 and a section K row) was signed by the council on 29 Dec 2026.
+- A **v1.2 draft** (D36, hardware; section L) is proposed and **not signed**. Until the council signs its exact text, v1.1 governs.
 - Decisions marked ⚖ were contested at some point; the resolution is noted in each.
-- Awaiting the student's approval. Changes after approval go through the council and are logged in a changelog at the end of this file.
+- Changes go through the council and are logged in the changelog at the end of this file.
 
-**Hardware assumption.** Development and the pilot run on a GTX 1660 Ti (6 GB, no bf16). The full grid and the scaling step need the GPU requested from the college. Anything that depends on that GPU says so.
+**Hardware.** v1.1 assumed that development and the pilot run on a GTX 1660 Ti (6 GB, no bf16), and that the full grid and the scaling step need a GPU requested from the college. That GPU is now provisioned: an A100 virtual-GPU profile with 20 GiB. The proposed D36 (v1.2 draft) says how the two machines are used. Until D36 is signed, D1, D21 and D26 apply unchanged.
 
 ---
 
@@ -278,6 +281,8 @@ Reason: GPT-2's first-position activations are known outliers. Without the bypas
 10. A checkpoint resume equals an uninterrupted run. A1 equals the A2 run at N whenever their learning-rate trajectories are identical through N.
 11. A fixed seed is deterministic, bitwise on one machine and config.
 
+*Reference checks (v1.2 draft note).* [`src/kan_checks/`](../src/kan_checks/__init__.py) holds reference implementations and check functions for items 2–7 and 9–11. [`tests/test_d33.py`](../tests/test_d33.py) runs them on a small synthetic model, with deliberately broken variants for many checks. These are **reference-only**. D33 is met only when the production code passes the corresponding checks on GPT-2, including the D6 bypass and D8 transformations where applicable. Coverage and limits are listed in the package docstring.
+
 ## J. Compute fallback and later protocol versions
 
 **D34. Fallback order**, used if compute runs short. Declared now so that cuts aren't chosen after seeing results:
@@ -310,6 +315,30 @@ The single-block, 25%-budget cells are never cut.
 | KAN carried into stage 2 | The best KAN, any family, rational included | The best family with per-edge learnable functions; GR-KAN is reported but can't take the slot (D13) | GR-KAN is within 100 parameters of an MLP, so it would make RQ3's student-type factor compare two nearly identical networks |
 | CNN/DM, WMT | Full test sets | Full sets on the college GPU; a labelled 1,000-example subset only as a fallback (D26) | Generation cost |
 
+## L. Hardware (v1.2 draft, proposed, not signed)
+
+**D36. Machines, precision and timing.** This draft requires council sign-off and Tomer's approval. It authorises no runs. Where it is silent, v1.1 applies.
+
+**Hardware and eligibility**
+- The college GPU in D23 and D26 is Afeka's time-sliced GRID A100D-20C vGPU (20 GiB, 16 vCPUs, 64 GB host RAM). It is the intended device for the entire GPT-2 small pilot and grid. Compute availability varies with other tenants. The Windows CPU environment is for development and verification only.
+- The GTX 1660 Ti (6 GB) is the fallback. Before any pilot, selection, grid or latency measurement on any machine, require council approval of its environment lock and passing production D33 checks there. A lock for CPU tests does not cover the GTX. A new platform needs separate review. Disposable engineering checks may establish readiness.
+- Without the college GPU, omit the all-12 extension (D23). D26 uses the same labelled, seeded 1,000-example subsets across final checkpoints if the college GPU is unavailable for generation. Freeze that choice before test access. If compute runs short, D34 sets the cut order.
+
+**Precision and comparisons**
+- Use D1's fp32 option throughout GPT-2 small, including extraction, cached statistics, stage 1, selection, the pilot, stage 2, logits, losses and evaluation. Disable autocast and TF32 for matmul and cuDNN, with float32 matmul precision set to `highest`. Higher precision is allowed for diagnostic reductions. D5 still stores pairs in fp16. Native BF16 support alone does not establish student or gradient accuracy. Any switch requires a separately reviewed amendment and checks on the proposed precision path before use.
+- All runs in one D13/D14 comparison, including every family, seed, block and plug-in evaluation, share one device, precision and lock. Record the origin of each stage-1 checkpoint and verify off-VM copies of checkpoints and manifests before relying on them. Stage 2 uses the same frozen inputs across arms.
+- Declare the device, lock, precision and micro-batch shape before each cell's first tuning run. Keep them fixed through D16 calibration, D17 tuning and all arms, α and seeds. D19's pilot compares effective batch sizes by accumulation. If fallback is necessary, declare it between cells. Do not combine partial results across machines.
+- Before the first cell on a replacement device, repeat the D18 learning-rate check at the frozen N on the four D18 pilot cells, using the original grid and frozen tokens per update. Report edge optima and retain the grid as in D17. Do not reselect N or the effective batch size. **Each cell still selects its own shared and MSE-favoured rates under D17.** If the frozen design cannot run, pause for review.
+- If the grid spans devices, retain D28's pooled rule and report descriptive contrasts by device where estimable. Label comparisons spanning devices as device-confounded, including D29 interactions and D35 scaling-cell selections. Do not attribute such differences solely to architecture or depth.
+
+**Reproducibility and interruption**
+- Include the declared GPU model/profile, precision, TF32 and determinism settings and batch shape in the resolved D32 config. Record the observed hardware, driver, CUDA and package versions at launch and resume. Use deterministic algorithms, `CUBLAS_WORKSPACE_CONFIG=:4096:8` and cuDNN benchmarking off. Verify repeatability on each machine (D33.11). If a required operation lacks a deterministic implementation, stop for review.
+- On a driver, CUDA, lock or hardware change, stop the affected comparison. No cross-environment resume or reuse of a completed result under a mismatched environment. Revalidate the environment and D33. If continuing on the changed setup, declare a new configuration with a distinct environment revision in D32 and restart the entire interrupted comparison or cell, including tuning. Record all interrupted attempts. An unchanged-environment crash follows D31, including out-of-memory errors. Divergence and non-finite runs remain results under D31.
+
+**Timing**
+- Match training compute by D21 counted FLOPs. Investigate and report discrepancies with analytical counts and wall time. Shared-VM training time is a sanity check and planning input, never a substitute for counted FLOPs. Report GPU-hours with device and contention caveats. Recheck memory and runtime on 20 GiB before scaling (D35).
+- Use the dedicated GTX 1660 Ti PC for all D26 CPU and GPU latency results and the D13 latency tie-break, subject to the eligibility requirements above. Before selection, fix the benchmark settings and measure the original MLP twice on different days. On each processor require the larger session median to be at most 1.10 times the smaller. This is a prespecified stability screen, not a measured property. If the PC is unavailable, ineligible or fails, pause latency reporting and any latency-dependent tie-break for council review. Do not silently substitute VM timings.
+
 ---
 
 ## Changelog
@@ -318,3 +347,4 @@ The single-block, 25%-budget cells are never cut.
 |---|---|---|
 | v1.0 | 29 Dec 2026 | Signed by the council after three rounds; approved by the student. |
 | v1.1 | 29 Dec 2026 | From the student-design review ([`docs/students.md`](students.md)), signed by the council: D7 (MLP activations, GR-KAN axis, own Chebyshev and rational layers, scaler off, hidden LayerNorm), D8 (output scaling), D13 (selection averaged over blocks; GR-KAN can't take the KAN slot); new section K row. |
+| v1.2 draft | 29 Dec 2026 | **Proposed, not signed.** D36 names the provisioned vGPU, uses D1 fp32 throughout GPT-2 small to keep comparisons consistent, preserves per-cell D17 tuning on fallback and separates shared training time from dedicated latency measurements. It defines interruption and comparison rules because the VM is shared and managed by IT. The D33 note distinguishes synthetic references from production evidence. The status and hardware notes now reflect v1.1 and provisioning. |

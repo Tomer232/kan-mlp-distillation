@@ -11,3 +11,6 @@ __pycache__/
 /wandb/
 *.pt
 *.safetensors
+/runs/
+/outbox/
+*.raw

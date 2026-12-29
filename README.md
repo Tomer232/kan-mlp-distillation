@@ -4,7 +4,7 @@ MSc final project by Tomer Karmazin, Afeka Tel Aviv Academic College of Engineer
 
 Official title: *Revisiting KAN-Based Knowledge Distillation for Transformer Language Models*.
 
-**Status (29 December 2026):** the proposal is approved. No code or experimental results exist yet. The next step is the activation-extraction pipeline for GPT-2 small.
+**Status (29 December 2026):** the proposal is approved. The week-1 pipeline for GPT-2 small exists: OpenWebText pools and teacher activation pairs ([`docs/pipeline.md`](docs/pipeline.md)). It passes its offline tests on the laptop CPU. It has not yet run on the VM GPU, and no experimental results exist. Its data choices are proposed in [`docs/data-addendum.md`](docs/data-addendum.md) and await council sign-off before any production build.
 
 ## The project in one minute
 
@@ -70,6 +70,17 @@ All arms start from the same stage-1 checkpoint.
 
 ```text
 README.md                    Start here
+AGENTS.md                    Council rule for every decision (read first)
+docs/
+  protocol.md                Experimental protocol (council-signed)
+  students.md                Student families and width table
+  data-addendum.md           Proposed D4–D6 implementation choices (not yet signed)
+  pipeline.md                Week-1 pipeline: how to run, tests, D33 status, limitations
+src/kmd/                     Pipeline code: pools, packing, teacher hooks, extraction, references
+scripts/                     Command-line entry points (prepare, extract, verify, checks, smoke)
+tests/                       Offline tests (synthetic data, tiny GPT-2; real GPT-2 if cached)
+requirements.txt             Environment lock (VM CUDA stack; Windows CPU torch for the laptop)
+pyproject.toml               Package metadata and pytest settings
 figures/pipeline.png         Pipeline figure from the proposal
 proposal/
   proposal-v6.pdf            Approved proposal (authoritative)
@@ -81,6 +92,8 @@ proposal/
 ## Notes for agents
 
 - Read this file, then [`proposal/proposal-v6.md`](proposal/proposal-v6.md). If they disagree, the [PDF](proposal/proposal-v6.pdf) wins.
+- Follow [`AGENTS.md`](AGENTS.md) for decisions. For the code, start with [`docs/pipeline.md`](docs/pipeline.md).
+- On the Afeka VM, code runs from read-only bridge snapshots: always `python -I -B`, and outputs go to `~/kan-mlp-distillation/data/`.
 - Do not take facts or research questions from `proposal/archive/`. Early drafts ask different questions, and some of their claims were corrected later.
 - Code is in Python, with PyTorch and Hugging Face models. Use existing KAN implementations where possible, such as efficient-kan and FastKAN.
 - Keep comparisons fair: same data, optimizer, schedule, hyperparameter search budget and three seeds for every arm. Compare KANs with MLPs at equal parameters **and** at equal FLOPs, because the two do not move together.
@@ -93,7 +106,7 @@ proposal/
 
 | Period | Milestone |
 |---|---|
-| Dec 2026 | Activation-extraction pipeline (**next, not started**) |
+| Dec 2026 | Activation-extraction pipeline (**code and offline tests done; VM smoke run and data sign-off next**) |
 | Jan 2027 | Reproduce Mecklenburg's baseline on GPT-2 small |
 | Feb to Mar 2027 | Student selection |
 | **1 Apr 2027** | **Progress report due** |
