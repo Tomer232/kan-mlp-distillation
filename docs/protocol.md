@@ -1,4 +1,4 @@
-# Experimental protocol (v1.0)
+# Experimental protocol (v1.1)
 
 This document fixes the decisions that the approved proposal ([`proposal/proposal-v6.md`](../proposal/proposal-v6.md)) leaves open. It does not change the research questions. Each decision has an ID (D1, D2, …) so it can be discussed and changed. Where the proposal already decides something, this protocol follows it. Section K lists every point where the protocol interprets or departs from the proposal.
 
@@ -67,12 +67,16 @@ Reason: GPT-2's first-position activations are known outliers. Without the bypas
 ## C. Students
 
 **D7. Students.**
-- Ordinary students are 768 → h → 768 with one hidden layer: an MLP with GELU, and KANs with B-spline (efficient-kan), Gaussian RBF (FastKAN), Chebyshev and rational bases.
-- The rational KAN is GR-KAN, `KAT_Group` from `rational_kat_cu`. Where its Triton/CUDA kernel won't build (for example on Windows), a pure-PyTorch rational layer is used, after checking that it matches the kernel numerically.
+- Ordinary students are 768 → h → 768 with one hidden layer: an MLP, and KANs with B-spline (efficient-kan), Gaussian RBF (FastKAN), Chebyshev and rational bases.
+- The MLP's three structural settings are its activation: GELU (tanh approximation), SiLU or ReLU.
+- The rational family is GR-KAN in the kernel's pole-free form, with groups = 8. Its structural setting is the init of its second activation.
+- The Chebyshev and rational students are our own PyTorch layers, used on every machine. The pinned ChebyKAN and `rational_kat_cu` commits are parity references only.
+- B-spline is built from `KANLinear` with the standalone scaler off.
+- B-spline and Chebyshev add a counted LayerNorm(h) before layer 2.
 - The bottleneck KAN is 768 → r (linear) → KAN → 768 (linear).
-- Each family has a fixed list of structural settings (grid size, degree, grid range, rank r, groups), written down before stage 1.
+- Each family has a fixed list of structural settings, written down before stage 1 in [`docs/students.md`](students.md).
 - Every family gets the same number of structure × learning-rate trials.
-- Widths come from the budget-to-width table, choosing the closest width at or below the budget.
+- Widths come from the budget-to-width table, choosing the largest width at or below the budget, subject to implementation constraints.
 - Implementations are pinned to fixed commits. Code under unclear licences (ChebyKAN, the rational kernels) is installed as a dependency, not copied into the repo.
 
 **D8. Input standardisation.**
@@ -80,6 +84,11 @@ Reason: GPT-2's first-position activations are known outliers. Without the bypas
 - Selection and main experiments: per-dimension standardisation, with statistics from S1-train at positions ≥ 1, applied to **every** student, MLP included. It is a frozen buffer.
 - A KAN's own internal LayerNorm is kept and counted.
 - The fraction of inputs outside the basis domain is logged in both stages.
+- **Output scaling.** For selection and main experiments, every student predicts (y − ȳ)/s, where:
+  - ȳ is the per-dimension target mean
+  - s = sqrt(mean over tokens and dimensions of (y − ȳ)²), one scalar per block
+
+  Both come from S1-train at positions ≥ 1, are stored as frozen buffers and are reused unchanged in stage 2. The affine is undone before every loss and metric, and before insertion into the model, so the loss stays raw MSE. The Mecklenburg reproduction keeps library defaults.
 
 **D9. Initialisation.** Random initialisation for all students, as in Mecklenburg (2024). An MLP initialised from a subset of the teacher's neurons may be reported as an extra reference only.
 
@@ -96,9 +105,12 @@ Reason: GPT-2's first-position activations are known outliers. Without the bypas
 **D12. Block-level metric.** Raw MSE, and **FVU = Σ‖y − ŷ‖² / Σ‖y − ȳ‖²**, where ȳ is the per-dimension target mean. Both are computed on S1-val at positions ≥ 1.
 
 **D13. Student selection.**
-- Within each family, the best structural configuration is chosen on S1-val FVU (mean over 3 seeds).
+- Within each family, the best structural configuration is chosen on S1-val FVU, averaged over blocks 0, 6 and 11 and the three seeds.
 - Families are then ranked by **plug-in ΔNLL on S2-val** (the A0 student inserted into the model, mean over blocks 0, 6 and 11), because the premise of the project is that MSE alone misleads. Ties are broken by inference FLOPs, then latency.
 - The best MLP and the best KAN per budget go forward, and the **same configuration is used at every depth and in the multi-block cells**, so architecture changes don't masquerade as depth effects.
+- The KAN carried into stage 2 is the best-ranked family with per-edge learnable functions: B-spline, RBF, Chebyshev or bottleneck.
+- GR-KAN is ranked and reported, labelled "MLP with learnable group-rational activations", but it can't take the KAN slot.
+- The unrestricted winner, GR-KAN included, is also reported.
 - Selection never uses WikiText-103 or any other test set.
 
 **D14. Equal-FLOP comparison.** For each selected KAN, an MLP with the nearest analytical inference FLOPs per token is also trained in stage 1, and both are reported, with the achieved mismatch. RQ1 uses the parameter-matched students. The equal-FLOP comparison is reported in the selection results and Pareto fronts.
@@ -295,6 +307,7 @@ The single-block, 25%-budget cells are never cut.
 | Seeds in the α sweep | Three seeds for every arm | Three seeds for every α; under the compute fallback only, the non-confirmatory α values are screened with one seed (D27) | Fallback only, declared in advance |
 | Stage-2 text size | Not stated | S2-train is at least R_max × N tokens (D4) | A2 must see fresh text up to the FLOP match |
 | Pooled test | Paired bootstrap | Hierarchical bootstrap over seeds and articles; cells without headroom excluded from the pooled test (D28) | Captures seed variance |
+| KAN carried into stage 2 | The best KAN, any family, rational included | The best family with per-edge learnable functions; GR-KAN is reported but can't take the slot (D13) | GR-KAN is within 100 parameters of an MLP, so it would make RQ3's student-type factor compare two nearly identical networks |
 | CNN/DM, WMT | Full test sets | Full sets on the college GPU; a labelled 1,000-example subset only as a fallback (D26) | Generation cost |
 
 ---
@@ -304,3 +317,4 @@ The single-block, 25%-budget cells are never cut.
 | Version | Date | Change |
 |---|---|---|
 | v1.0 | 29 Dec 2026 | Signed by the council after three rounds; approved by the student. |
+| v1.1 | 29 Dec 2026 | From the student-design review ([`docs/students.md`](students.md)), signed by the council: D7 (MLP activations, GR-KAN axis, own Chebyshev and rational layers, scaler off, hidden LayerNorm), D8 (output scaling), D13 (selection averaged over blocks; GR-KAN can't take the KAN slot); new section K row. |
