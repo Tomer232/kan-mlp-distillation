@@ -4,7 +4,7 @@ MSc final project by Tomer Karmazin, Afeka Tel Aviv Academic College of Engineer
 
 Official title: *Revisiting KAN-Based Knowledge Distillation for Transformer Language Models*.
 
-**Status (29 December 2026):** the proposal is approved. The week-1 pipeline for GPT-2 small exists: OpenWebText pools and teacher activation pairs ([`docs/pipeline.md`](docs/pipeline.md)). It passes its offline tests on the laptop CPU. It has not yet run on the VM GPU, and no experimental results exist. Its data choices are proposed in [`docs/data-addendum.md`](docs/data-addendum.md) and await council sign-off before any production build.
+**Status (29 December 2026)** — The proposal and [protocol v1.2](docs/protocol.md) are approved. The [GPT-2 small pipeline](docs/pipeline.md) passed local CPU tests and a disposable CUDA check on the Afeka A100. No training or scientific evaluation has run. The [data preparation rules](docs/data-addendum.md) need council review and Tomer's approval before a production build.
 
 ## The project in one minute
 
@@ -106,7 +106,7 @@ proposal/
 
 | Period | Milestone |
 |---|---|
-| Dec 2026 | Activation-extraction pipeline (**code and offline tests done; VM smoke run and data sign-off next**) |
+| Dec 2026 | Activation-extraction pipeline (CPU tests and VM smoke passed, data sign-off next) |
 | Jan 2027 | Reproduce Mecklenburg's baseline on GPT-2 small |
 | Feb to Mar 2027 | Student selection |
 | **1 Apr 2027** | **Progress report due** |

@@ -90,7 +90,7 @@ All offline. Synthetic text, local Parquet files and a tiny random GPT-2 built w
 
 ## Known limitations
 
-- **The CUDA path has not run yet.** Everything was tested on the laptop CPU (torch 2.14.1+cpu). The VM smoke run is the first CUDA test, including whether every op used has a deterministic CUDA kernel.
+- **CUDA verification is limited to the disposable sample.** On 29 Dec 2026 the Afeka GRID A100D-20C passed the smoke check at `be8ca13`. The two builds from 2,266 OpenWebText documents matched, as did both extractions. All 12 layers replayed bitwise on the same GPU for 8 training and 4 validation windows. These checks give no evidence of production throughput or student training readiness.
 - Week-1 pools come from a prefix of the corpus unless `--rows-per-shard` is chosen (addendum A4).
 - Only torch is hash-pinned. The other packages are version-pinned, because their wheel hashes were not recorded on the VM. A full hash lock can be generated there later with `pip install --dry-run --report`.
 - Within-pool duplicates are kept, and literal-EOT documents are skipped (addendum A5, A6).

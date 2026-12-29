@@ -1,19 +1,19 @@
-# Experimental protocol (v1.1; v1.2 draft proposed)
+# Experimental protocol (v1.2)
 
 This document fixes the decisions that the approved proposal ([`proposal/proposal-v6.md`](../proposal/proposal-v6.md)) leaves open. It does not change the research questions. Each decision has an ID (D1, D2, …) so it can be discussed and changed. Where the proposal already decides something, this protocol follows it. Section K lists every point where the protocol interprets or departs from the proposal.
 
-**Status.** v1.1 is the signed protocol. Council: Claude Opus, GPT-6.3 Astra, Claude Fable 5.2.
+**Status.** v1.2 is the signed protocol. The council comprises GPT-6.3 Astra, Claude Opus 5.5 and Claude Fable 5.2.
 - v1.0 was signed by the council and approved by the student on 29 Dec 2026, after these rounds:
   - Round 1: independent reviews of v0.1.
   - Round 2: ratification votes on v0.2.
   - v0.3 resolved every objection from round 2.
   - Round 3: both reviewers signed, conditional on three exact edits (the FLOP convention in D21, the four-contrast rule in D28, and the tie-break in D17). All three were applied, giving v1.0.
 - v1.1 (D7, D8, D13 and a section K row) was signed by the council on 29 Dec 2026.
-- A **v1.2 draft** (D36, hardware; section L) is proposed and **not signed**. Until the council signs its exact text, v1.1 governs.
+- All three reviewers approved D36 (section L) at high effort. Tomer approved it on 29 Dec 2026.
 - Decisions marked ⚖ were contested at some point; the resolution is noted in each.
 - Changes go through the council and are logged in the changelog at the end of this file.
 
-**Hardware.** v1.1 assumed that development and the pilot run on a GTX 1660 Ti (6 GB, no bf16), and that the full grid and the scaling step need a GPU requested from the college. That GPU is now provisioned: an A100 virtual-GPU profile with 20 GiB. The proposed D36 (v1.2 draft) says how the two machines are used. Until D36 is signed, D1, D21 and D26 apply unchanged.
+**Hardware.** GPT-2 small uses the college GRID A100D-20C vGPU (20 GiB) as its primary device. D36 sets the precision, fallback and latency rules.
 
 ---
 
@@ -22,7 +22,7 @@ This document fixes the decisions that the approved proposal ([`proposal/proposa
 **D1. Teacher.**
 - Hugging Face `gpt2` (124M), `GPT2LMHeadModel`, with the model and tokenizer revision pinned and the attention implementation pinned.
 - Always in `eval()` mode, so dropout is off. The KV cache is disabled during training. All weights are frozen.
-- On the GTX 1660 Ti, everything runs in fp32. On a bf16-capable GPU, bf16 autocast is allowed for training, but KL, log-softmax and all evaluations are computed in fp32.
+- On the GTX 1660 Ti, everything runs in fp32. On a bf16-capable GPU, bf16 autocast is allowed for training, but KL, log-softmax and all evaluations are computed in fp32. D36 fixes GPT-2 small to fp32 on both machines.
 - All arms and seeds of one cell use the same precision, GPU model and package versions.
 
 **D2. What is replaced.** The module `transformer.h[i].mlp`.
@@ -281,7 +281,7 @@ Reason: GPT-2's first-position activations are known outliers. Without the bypas
 10. A checkpoint resume equals an uninterrupted run. A1 equals the A2 run at N whenever their learning-rate trajectories are identical through N.
 11. A fixed seed is deterministic, bitwise on one machine and config.
 
-*Reference checks (v1.2 draft note).* [`src/kan_checks/`](../src/kan_checks/__init__.py) holds reference implementations and check functions for items 2–7 and 9–11. [`tests/test_d33.py`](../tests/test_d33.py) runs them on a small synthetic model, with deliberately broken variants for many checks. These are **reference-only**. D33 is met only when the production code passes the corresponding checks on GPT-2, including the D6 bypass and D8 transformations where applicable. Coverage and limits are listed in the package docstring.
+*Reference checks (v1.2).* [`src/kan_checks/`](../src/kan_checks/__init__.py) holds reference implementations and check functions for items 2–7 and 9–11. [`tests/test_d33.py`](../tests/test_d33.py) runs them on a small synthetic model, with deliberately broken variants for many checks. These are **reference-only**. D33 is met only when the production code passes the corresponding checks on GPT-2, including the D6 bypass and D8 transformations where applicable. Coverage and limits are listed in the package docstring.
 
 ## J. Compute fallback and later protocol versions
 
@@ -315,9 +315,9 @@ The single-block, 25%-budget cells are never cut.
 | KAN carried into stage 2 | The best KAN, any family, rational included | The best family with per-edge learnable functions; GR-KAN is reported but can't take the slot (D13) | GR-KAN is within 100 parameters of an MLP, so it would make RQ3's student-type factor compare two nearly identical networks |
 | CNN/DM, WMT | Full test sets | Full sets on the college GPU; a labelled 1,000-example subset only as a fallback (D26) | Generation cost |
 
-## L. Hardware (v1.2 draft, proposed, not signed)
+## L. Hardware (v1.2)
 
-**D36. Machines, precision and timing.** This draft requires council sign-off and Tomer's approval. It authorises no runs. Where it is silent, v1.1 applies.
+**D36. Machines, precision and timing.** This decision authorises no runs. Where it is silent, v1.1 applies.
 
 **Hardware and eligibility**
 - The college GPU in D23 and D26 is Afeka's time-sliced GRID A100D-20C vGPU (20 GiB, 16 vCPUs, 64 GB host RAM). It is the intended device for the entire GPT-2 small pilot and grid. Compute availability varies with other tenants. The Windows CPU environment is for development and verification only.
@@ -347,4 +347,4 @@ The single-block, 25%-budget cells are never cut.
 |---|---|---|
 | v1.0 | 29 Dec 2026 | Signed by the council after three rounds; approved by the student. |
 | v1.1 | 29 Dec 2026 | From the student-design review ([`docs/students.md`](students.md)), signed by the council: D7 (MLP activations, GR-KAN axis, own Chebyshev and rational layers, scaler off, hidden LayerNorm), D8 (output scaling), D13 (selection averaged over blocks; GR-KAN can't take the KAN slot); new section K row. |
-| v1.2 draft | 29 Dec 2026 | **Proposed, not signed.** D36 names the provisioned vGPU, uses D1 fp32 throughout GPT-2 small to keep comparisons consistent, preserves per-cell D17 tuning on fallback and separates shared training time from dedicated latency measurements. It defines interruption and comparison rules because the VM is shared and managed by IT. The D33 note distinguishes synthetic references from production evidence. The status and hardware notes now reflect v1.1 and provisioning. |
+| v1.2 | 29 Dec 2026 | Signed by the council and approved by Tomer. D36 names the provisioned vGPU, uses D1 fp32 throughout GPT-2 small to keep comparisons consistent, preserves per-cell D17 tuning on fallback and separates shared training time from dedicated latency measurements. It defines interruption and comparison rules because the VM is shared and managed by IT. The D33 note distinguishes synthetic references from production evidence. The status and hardware notes now reflect the current protocol and provisioning. |
